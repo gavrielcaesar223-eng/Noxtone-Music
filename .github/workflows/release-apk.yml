@@ -9,7 +9,7 @@ on:
   workflow_dispatch:
     inputs:
       tag_name:
-        description: "Optional release tag (e.g. v1.0.1). Leave blank to build an artifact only."
+        description: "Release tag (optional)"
         required: false
         type: string
 
@@ -21,27 +21,42 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
-      - name: Checkout repository
+      - name: Checkout
         uses: actions/checkout@v4
         with:
           fetch-depth: 0
 
-      - name: Set up JDK 17
+      - name: Set up JDK 21
         uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: "17"
+          java-version: "21"
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Accept SDK licenses and install API 37
+        shell: bash
+        run: |
+          yes | sdkmanager --licenses > /dev/null 2>&1 || true
+          sdkmanager --install "platforms;android-37" "platform-tools" || true
 
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
 
-      - name: Prepare .env file
+      - name: Prepare environment file
+        shell: bash
         run: |
-          if [ ! -f .env ] && [ -f .env.example ]; then
-            cp .env.example .env
+          if [ ! -f .env ]; then
+            if [ -f .env.example ]; then
+              cp .env.example .env
+            else
+              touch .env
+            fi
           fi
 
-      - name: Restore optional google-services.json from secret
+      - name: Restore google-services.json
+        shell: bash
         env:
           GOOGLE_SERVICES_JSON: ${{ secrets.GOOGLE_SERVICES_JSON }}
         run: |
@@ -49,59 +64,65 @@ jobs:
             printf '%s' "$GOOGLE_SERVICES_JSON" > app/google-services.json
           fi
 
-      - name: Check signing configuration
+      - name: Configure signing
         id: signing
+        shell: bash
         env:
           KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
           STORE_PASSWORD: ${{ secrets.STORE_PASSWORD }}
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
         run: |
           if [ -n "$KEYSTORE_BASE64" ] && [ -n "$STORE_PASSWORD" ] && [ -n "$KEY_PASSWORD" ]; then
-            echo "$KEYSTORE_BASE64" | base64 --decode > my-upload-key.jks
+            printf '%s' "$KEYSTORE_BASE64" | tr -d ' \r\n' | base64 --decode > my-upload-key.jks
             echo "mode=release" >> "$GITHUB_OUTPUT"
-            echo "Release keystore restored."
           else
             echo "mode=debug" >> "$GITHUB_OUTPUT"
-            echo "No release keystore secrets found; falling back to debug APK."
           fi
 
-      - name: Ensure debug keystore exists (for debug fallback)
+      - name: Prepare debug keystore
         if: steps.signing.outputs.mode == 'debug'
+        shell: bash
         run: |
           if [ ! -f debug.keystore ]; then
-            if [ -f debug.keystore.base64 ]; then
-              base64 --decode debug.keystore.base64 > debug.keystore
-            else
-              keytool -genkeypair -v \
-                -keystore debug.keystore \
-                -storepass android \
-                -alias androiddebugkey \
-                -keypass android \
-                -keyalg RSA \
-                -keysize 2048 \
-                -validity 10000 \
-                -dname "CN=Android Debug,O=Android,C=US"
+            if [ -f debug.keystore.base64 ] && [ -s debug.keystore.base64 ]; then
+              tr -d ' \r\n' < debug.keystore.base64 | base64 --decode > debug.keystore || rm -f debug.keystore
             fi
           fi
+          if [ ! -f debug.keystore ]; then
+            keytool -genkeypair \
+              -keystore debug.keystore \
+              -storepass android \
+              -alias androiddebugkey \
+              -keypass android \
+              -keyalg RSA \
+              -keysize 2048 \
+              -validity 10000 \
+              -dname "CN=Android Debug,O=Android,C=US"
+          fi
 
-      - name: Build signed Release APK
+      - name: Build Release APK
         if: steps.signing.outputs.mode == 'release'
+        shell: bash
         env:
           KEYSTORE_PATH: ${{ github.workspace }}/my-upload-key.jks
           STORE_PASSWORD: ${{ secrets.STORE_PASSWORD }}
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
         run: |
+          sed -i 's/\r$//' gradlew
           chmod +x gradlew
-          ./gradlew :app:assembleRelease --no-daemon
+          ./gradlew :app:assembleRelease --no-daemon --stacktrace
 
       - name: Build Debug APK
         if: steps.signing.outputs.mode == 'debug'
+        shell: bash
         run: |
+          sed -i 's/\r$//' gradlew
           chmod +x gradlew
-          ./gradlew :app:assembleDebug --no-daemon
+          ./gradlew :app:assembleDebug --no-daemon --stacktrace
 
-      - name: Prepare APK and SHA-256 checksum
+      - name: Collect APK and checksum
         id: artifact
+        shell: bash
         env:
           SIGNING_MODE: ${{ steps.signing.outputs.mode }}
           INPUT_TAG: ${{ inputs.tag_name }}
@@ -115,11 +136,16 @@ jobs:
           fi
 
           if [ "$SIGNING_MODE" = "release" ]; then
-            SRC_APK="app/build/outputs/apk/release/app-release.apk"
+            SRC_APK="$(find app/build/outputs/apk/release -maxdepth 2 -name '*.apk' | head -n 1)"
             OUT_APK="Noxtone-${VERSION}.apk"
           else
-            SRC_APK="app/build/outputs/apk/debug/app-debug.apk"
+            SRC_APK="$(find app/build/outputs/apk/debug -maxdepth 2 -name '*.apk' | head -n 1)"
             OUT_APK="Noxtone-${VERSION}-debug.apk"
+          fi
+
+          if [ -z "$SRC_APK" ] || [ ! -f "$SRC_APK" ]; then
+            echo "APK output not found."
+            exit 1
           fi
 
           mkdir -p dist
@@ -130,7 +156,7 @@ jobs:
           echo "apk_path=dist/${OUT_APK}" >> "$GITHUB_OUTPUT"
           echo "sha_path=dist/${OUT_APK}.sha256" >> "$GITHUB_OUTPUT"
 
-      - name: Upload APK build artifact
+      - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
           name: noxtone-apk-${{ steps.artifact.outputs.version }}
@@ -144,6 +170,7 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ steps.artifact.outputs.version }}
+          target_commitish: ${{ github.sha }}
           name: Noxtone ${{ steps.artifact.outputs.version }}
           generate_release_notes: true
           files: |
@@ -152,4 +179,5 @@ jobs:
 
       - name: Clean up temporary keystore
         if: always()
+        shell: bash
         run: rm -f my-upload-key.jks
