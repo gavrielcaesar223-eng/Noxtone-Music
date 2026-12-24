@@ -1,0 +1,6 @@
+{
+  "name": "Noxtone",
+  "description": "Minimalist music and video streaming app with real search, audio and video previews, custom playlists, and cloud-synced library.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

@@ -1,0 +1,243 @@
+{
+  "entities": {
+    "Playlist": {
+      "title": "Playlist",
+      "description": "User-created music and video playlist stored under the user's private library.",
+      "type": "object",
+      "properties": {
+        "title": {
+          "type": "string",
+          "description": "Display name of the playlist (1 to 80 characters)."
+        },
+        "description": {
+          "type": "string",
+          "description": "Optional subtitle or notes for the playlist (0 to 200 characters)."
+        },
+        "trackCount": {
+          "type": "integer",
+          "description": "Cached count of tracks inside the playlist (0 to 500)."
+        },
+        "coverUrl": {
+          "type": "string",
+          "description": "Optional artwork URL from the first track or custom selection."
+        },
+        "accentIndex": {
+          "type": "integer",
+          "description": "Curated gradient palette index (0 to 5)."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp set via FieldValue.serverTimestamp() at creation."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp updated via FieldValue.serverTimestamp() on edits."
+        }
+      },
+      "required": ["title", "trackCount", "accentIndex", "createdAt", "updatedAt"]
+    },
+    "PlaylistTrack": {
+      "title": "PlaylistTrack",
+      "description": "A song or music video saved inside a user playlist.",
+      "type": "object",
+      "properties": {
+        "trackId": {
+          "type": "string",
+          "description": "Stable iTunes track identifier matching the document ID."
+        },
+        "title": {
+          "type": "string",
+          "description": "Track title."
+        },
+        "artist": {
+          "type": "string",
+          "description": "Artist or channel name."
+        },
+        "album": {
+          "type": "string",
+          "description": "Album or collection name."
+        },
+        "artworkUrl": {
+          "type": "string",
+          "description": "HTTPS artwork thumbnail URL."
+        },
+        "previewUrl": {
+          "type": "string",
+          "description": "HTTPS audio or video stream preview URL."
+        },
+        "mediaType": {
+          "type": "string",
+          "enum": ["song", "musicVideo"],
+          "description": "Whether the track is an audio song or music video."
+        },
+        "genre": {
+          "type": "string",
+          "description": "Primary genre label."
+        },
+        "durationMs": {
+          "type": "integer",
+          "description": "Track duration in milliseconds."
+        },
+        "addedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp set via FieldValue.serverTimestamp() when added."
+        }
+      },
+      "required": ["trackId", "title", "artist", "mediaType", "durationMs", "addedAt"]
+    },
+    "LikedTrack": {
+      "title": "LikedTrack",
+      "description": "A song or music video liked by the user.",
+      "type": "object",
+      "properties": {
+        "trackId": {
+          "type": "string",
+          "description": "Stable iTunes track identifier matching the document ID."
+        },
+        "title": {
+          "type": "string",
+          "description": "Track title."
+        },
+        "artist": {
+          "type": "string",
+          "description": "Artist or channel name."
+        },
+        "album": {
+          "type": "string",
+          "description": "Album or collection name."
+        },
+        "artworkUrl": {
+          "type": "string",
+          "description": "HTTPS artwork thumbnail URL."
+        },
+        "previewUrl": {
+          "type": "string",
+          "description": "HTTPS audio or video stream preview URL."
+        },
+        "mediaType": {
+          "type": "string",
+          "enum": ["song", "musicVideo"],
+          "description": "Whether the track is an audio song or music video."
+        },
+        "genre": {
+          "type": "string",
+          "description": "Primary genre label."
+        },
+        "durationMs": {
+          "type": "integer",
+          "description": "Track duration in milliseconds."
+        },
+        "likedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp set via FieldValue.serverTimestamp() when liked."
+        }
+      },
+      "required": ["trackId", "title", "artist", "mediaType", "durationMs", "likedAt"]
+    },
+    "HistoryEntry": {
+      "title": "HistoryEntry",
+      "description": "Recently played audio song or music video entry.",
+      "type": "object",
+      "properties": {
+        "trackId": {
+          "type": "string",
+          "description": "Stable iTunes track identifier matching the document ID."
+        },
+        "title": {
+          "type": "string",
+          "description": "Track title."
+        },
+        "artist": {
+          "type": "string",
+          "description": "Artist or channel name."
+        },
+        "album": {
+          "type": "string",
+          "description": "Album or collection name."
+        },
+        "artworkUrl": {
+          "type": "string",
+          "description": "HTTPS artwork thumbnail URL."
+        },
+        "previewUrl": {
+          "type": "string",
+          "description": "HTTPS audio or video stream preview URL."
+        },
+        "mediaType": {
+          "type": "string",
+          "enum": ["song", "musicVideo"],
+          "description": "Whether the entry is an audio song or music video."
+        },
+        "genre": {
+          "type": "string",
+          "description": "Primary genre label."
+        },
+        "durationMs": {
+          "type": "integer",
+          "description": "Track duration in milliseconds."
+        },
+        "playedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp set via FieldValue.serverTimestamp() when played."
+        }
+      },
+      "required": ["trackId", "title", "artist", "mediaType", "durationMs", "playedAt"]
+    },
+    "Subscription": {
+      "title": "Subscription",
+      "description": "An artist or music channel followed by the user.",
+      "type": "object",
+      "properties": {
+        "artistId": {
+          "type": "string",
+          "description": "Stable artist identifier matching the document ID."
+        },
+        "artistName": {
+          "type": "string",
+          "description": "Artist or channel display name."
+        },
+        "genre": {
+          "type": "string",
+          "description": "Primary genre label."
+        },
+        "artworkUrl": {
+          "type": "string",
+          "description": "HTTPS artist thumbnail artwork URL."
+        },
+        "followedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp set via FieldValue.serverTimestamp() when followed."
+        }
+      },
+      "required": ["artistId", "artistName", "followedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}/playlists/{playlistId}": {
+      "schema": { "$ref": "#/entities/Playlist" },
+      "description": "User's custom playlists."
+    },
+    "/users/{userId}/playlists/{playlistId}/tracks/{trackId}": {
+      "schema": { "$ref": "#/entities/PlaylistTrack" },
+      "description": "Tracks saved inside a user playlist."
+    },
+    "/users/{userId}/liked_tracks/{trackId}": {
+      "schema": { "$ref": "#/entities/LikedTrack" },
+      "description": "Songs and music videos liked by the user."
+    },
+    "/users/{userId}/history/{trackId}": {
+      "schema": { "$ref": "#/entities/HistoryEntry" },
+      "description": "Recently played audio and video tracks."
+    },
+    "/users/{userId}/subscriptions/{artistId}": {
+      "schema": { "$ref": "#/entities/Subscription" },
+      "description": "Artists and music channels followed by the user."
+    }
+  }
+}
