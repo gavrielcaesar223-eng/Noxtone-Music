@@ -216,6 +216,89 @@
         }
       },
       "required": ["artistId", "artistName", "followedAt"]
+    },
+    "PairedDevice": {
+      "title": "PairedDevice",
+      "description": "A signed-in Noxtone device registered under the user's account for cross-device playback handoff.",
+      "type": "object",
+      "properties": {
+        "deviceId": {
+          "type": "string",
+          "description": "Persistent device identifier matching the document ID."
+        },
+        "deviceName": {
+          "type": "string",
+          "description": "Display name of the device (1 to 60 characters)."
+        },
+        "deviceType": {
+          "type": "string",
+          "enum": ["phone", "tablet", "desktop", "speaker", "tv"],
+          "description": "Device form factor used to pick the matching vector icon."
+        },
+        "online": {
+          "type": "boolean",
+          "description": "Whether the device is currently active in the app."
+        },
+        "isActivePlayer": {
+          "type": "boolean",
+          "description": "Whether this device currently owns active playback."
+        },
+        "volumePercent": {
+          "type": "integer",
+          "description": "Current media volume percentage (0 to 100)."
+        },
+        "lastSeenAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp updated when the device checks in."
+        }
+      },
+      "required": ["deviceId", "deviceName", "deviceType", "online", "isActivePlayer", "volumePercent", "lastSeenAt"]
+    },
+    "PlaybackSession": {
+      "title": "PlaybackSession",
+      "description": "Shared cross-device playback state and remote command channel for Spotify Connect-style control.",
+      "type": "object",
+      "properties": {
+        "activeDeviceId": { "type": "string" },
+        "activeDeviceName": { "type": "string" },
+        "trackId": { "type": "string" },
+        "title": { "type": "string" },
+        "artist": { "type": "string" },
+        "album": { "type": "string" },
+        "artworkUrl": { "type": "string" },
+        "previewUrl": { "type": "string" },
+        "mediaType": { "type": "string", "enum": ["song", "musicVideo"] },
+        "genre": { "type": "string" },
+        "durationMs": { "type": "integer" },
+        "positionMs": { "type": "integer" },
+        "isPlaying": { "type": "boolean" },
+        "shuffleEnabled": { "type": "boolean" },
+        "repeatMode": { "type": "string", "enum": ["OFF", "ALL", "ONE"] },
+        "commandType": {
+          "type": "string",
+          "enum": ["none", "play", "pause", "toggle", "next", "previous", "seek", "transfer", "volume"]
+        },
+        "commandTargetDeviceId": { "type": "string" },
+        "commandSeq": { "type": "integer" },
+        "commandSeekMs": { "type": "integer" },
+        "commandVolumePercent": { "type": "integer" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "activeDeviceId",
+        "activeDeviceName",
+        "positionMs",
+        "isPlaying",
+        "shuffleEnabled",
+        "repeatMode",
+        "commandType",
+        "commandTargetDeviceId",
+        "commandSeq",
+        "commandSeekMs",
+        "commandVolumePercent",
+        "updatedAt"
+      ]
     }
   },
   "firestore": {
@@ -238,6 +321,14 @@
     "/users/{userId}/subscriptions/{artistId}": {
       "schema": { "$ref": "#/entities/Subscription" },
       "description": "Artists and music channels followed by the user."
+    },
+    "/users/{userId}/devices/{deviceId}": {
+      "schema": { "$ref": "#/entities/PairedDevice" },
+      "description": "Devices signed into the user's account for cross-device pairing and handoff."
+    },
+    "/users/{userId}/playback_session/active": {
+      "schema": { "$ref": "#/entities/PlaybackSession" },
+      "description": "Active playback state and remote command channel shared across the user's paired devices."
     }
   }
 }

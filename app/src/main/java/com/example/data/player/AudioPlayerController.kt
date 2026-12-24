@@ -153,6 +153,20 @@ object SharedPlaybackEngine {
     }
   }
 
+  fun pauseLocal() {
+    val current = _state.value
+    if (current.isVideoMode) {
+      _state.update { it.copy(isPlaying = false) }
+      return
+    }
+    runCatching {
+      if (isPrepared && mediaPlayer?.isPlaying == true) {
+        mediaPlayer?.pause()
+      }
+    }
+    _state.update { it.copy(isPlaying = false) }
+  }
+
   fun seekTo(positionMs: Long) {
     val clamped = positionMs.coerceIn(0L, _state.value.durationMs.coerceAtLeast(1L))
     _state.update { it.copy(positionMs = clamped) }

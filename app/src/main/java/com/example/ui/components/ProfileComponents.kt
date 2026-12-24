@@ -19,6 +19,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.Logout
+import androidx.compose.material.icons.rounded.Devices
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -44,6 +45,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -53,11 +55,13 @@ import coil.compose.AsyncImagePainter
 import coil.compose.rememberAsyncImagePainter
 import coil.request.CachePolicy
 import coil.request.ImageRequest
+import com.example.R
 import com.example.auth.normalizeGooglePhotoUrl
 import com.example.ui.theme.AuroraCyan
 import com.example.ui.theme.AuroraIndigo
 import com.example.ui.theme.AuroraViolet
 import com.example.ui.theme.ErrorCoral
+import com.example.ui.theme.FossYellow
 import com.example.ui.theme.ObsidianBorder
 import com.example.ui.theme.ObsidianCard
 import com.example.ui.theme.ObsidianCardElevated
@@ -190,7 +194,9 @@ fun UserProfileSheet(
   email: String,
   photoUrl: String,
   refreshKey: Int = 0,
+  activeDeviceLabel: String = "",
   onDismiss: () -> Unit,
+  onDevicesClick: () -> Unit = {},
   onRefreshPhoto: () -> Unit = {},
   onSignInClick: () -> Unit,
   onSignOutClick: () -> Unit,
@@ -296,7 +302,40 @@ fun UserProfileSheet(
         }
       }
 
-      Spacer(Modifier.height(20.dp))
+      Spacer(Modifier.height(16.dp))
+
+      OutlinedButton(
+        onClick = {
+          onDismiss()
+          onDevicesClick()
+        },
+        shape = RoundedCornerShape(26.dp),
+        border = BorderStroke(1.dp, ObsidianBorder),
+        colors = ButtonDefaults.outlinedButtonColors(
+          containerColor = ObsidianCardElevated.copy(alpha = 0.7f),
+          contentColor = TextPrimary,
+        ),
+        modifier = Modifier
+          .fillMaxWidth()
+          .height(50.dp)
+          .testTag("profile_devices_button"),
+      ) {
+        Icon(
+          imageVector = Icons.Rounded.Devices,
+          contentDescription = null,
+          tint = AuroraCyan,
+          modifier = Modifier.size(18.dp),
+        )
+        Spacer(Modifier.width(8.dp))
+        Text(
+          text = if (activeDeviceLabel.isNotBlank()) "Devices · $activeDeviceLabel" else "Devices & pairing",
+          style = MaterialTheme.typography.labelLarge,
+          maxLines = 1,
+          overflow = TextOverflow.Ellipsis,
+        )
+      }
+
+      Spacer(Modifier.height(12.dp))
 
       if (isGuest) {
         Button(
@@ -352,6 +391,15 @@ fun UserProfileSheet(
           )
         }
       }
+
+      Spacer(Modifier.height(14.dp))
+      Text(
+        text = stringResource(R.string.foss_license_label),
+        style = MaterialTheme.typography.labelMedium,
+        color = FossYellow,
+        fontWeight = FontWeight.SemiBold,
+        modifier = Modifier.testTag("profile_foss_label"),
+      )
     }
   }
 }

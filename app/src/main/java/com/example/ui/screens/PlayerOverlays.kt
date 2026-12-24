@@ -35,6 +35,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.FavoriteBorder
 import androidx.compose.material.icons.outlined.PlaylistAdd
+import androidx.compose.material.icons.rounded.Devices
 import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.GraphicEq
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
@@ -108,6 +109,8 @@ import kotlin.math.sin
 fun NowPlayingScreen(
   playerState: PlayerState,
   isLiked: Boolean,
+  activeDeviceLabel: String = "",
+  isControllingRemote: Boolean = false,
   onCollapse: () -> Unit,
   onTogglePlayPause: () -> Unit,
   onSeekTo: (Long) -> Unit,
@@ -120,6 +123,7 @@ fun NowPlayingScreen(
   onVideoCompleted: () -> Unit,
   onLikeClick: () -> Unit,
   onAddToPlaylistClick: () -> Unit,
+  onDevicesClick: () -> Unit = {},
   onArtistClick: (Track) -> Unit,
   onSelectQueueTrack: (Track) -> Unit,
 ) {
@@ -433,7 +437,38 @@ fun NowPlayingScreen(
           }
         }
 
-        Spacer(Modifier.height(10.dp))
+        Spacer(Modifier.height(6.dp))
+
+        // Spotify Connect-style minimalist device picker trigger
+        Row(
+          modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(14.dp))
+            .clickable(onClick = onDevicesClick)
+            .padding(horizontal = 8.dp, vertical = 12.dp)
+            .testTag("player_devices_button"),
+          verticalAlignment = Alignment.CenterVertically,
+          horizontalArrangement = Arrangement.Center,
+        ) {
+          Icon(
+            imageVector = Icons.Rounded.Devices,
+            contentDescription = "Devices and audio output",
+            tint = if (isControllingRemote) AuroraCyan else TextSecondary,
+            modifier = Modifier.size(18.dp),
+          )
+          Spacer(Modifier.width(8.dp))
+          Text(
+            text = when {
+              isControllingRemote && activeDeviceLabel.isNotBlank() -> "Listening on $activeDeviceLabel"
+              activeDeviceLabel.isNotBlank() -> activeDeviceLabel
+              else -> "Devices"
+            },
+            style = MaterialTheme.typography.labelLarge,
+            color = if (isControllingRemote) AuroraCyan else TextSecondary,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+          )
+        }
       }
     }
   }

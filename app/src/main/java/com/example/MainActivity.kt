@@ -84,13 +84,16 @@ import com.example.auth.refreshGoogleProfile
 import com.example.auth.resolveUserProfile
 import com.example.auth.signOutUser
 import kotlinx.coroutines.launch
+import com.example.data.firestore.DeviceConnectRepository
 import com.example.data.firestore.LibraryRepository
 import com.example.data.model.AppTab
 import com.example.data.model.UiState
 import com.example.data.model.sanitizeFirestoreId
+import com.example.data.player.AudioOutputMonitor
 import com.example.data.player.SharedPlaybackEngine
 import com.example.data.remote.CatalogRepository
 import com.example.ui.SonoraViewModel
+import com.example.ui.components.DevicesBottomSheet
 import com.example.ui.components.MiniPlayerBar
 import com.example.ui.components.PlaylistPickerSheet
 import com.example.ui.components.UserProfileSheet
@@ -197,16 +200,15 @@ private fun SonoraMainShell(
         val app = checkNotNull(this[APPLICATION_KEY]) {
           "APPLICATION_KEY missing from CreationExtras"
         }
-        val repo = if (isGuest) {
-          null
-        } else {
-          val dbId = app.getString(R.string.firestore_database_id)
-          val firestore = FirebaseFirestore.getInstance(dbId)
-          LibraryRepository(firestore)
-        }
+        val firestore = if (isGuest) null else FirebaseFirestore.getInstance(app.getString(R.string.firestore_database_id))
+        val repo = firestore?.let { LibraryRepository(it) }
+        val deviceRepo = firestore?.let { DeviceConnectRepository(it) }
+        val audioMonitor = AudioOutputMonitor(app)
         SonoraViewModel(
           catalogRepository = CatalogRepository(),
           libraryRepository = repo,
+          audioOutputMonitor = audioMonitor,
+          deviceConnectRepository = deviceRepo,
           currentUserId = currentUserId,
           isGuest = isGuest,
         )
@@ -257,8 +259,10 @@ private fun SonoraMainShell(
   val subscriptionsPagination by viewModel.subscriptionsPagination.collectAsStateWithLifecycle()
   val artistDetail by viewModel.artistDetail.collectAsStateWithLifecycle()
   val trackForSheet by viewModel.trackForPlaylistSheet.collectAsStateWithLifecycle()
+  val deviceConnectState by viewModel.deviceConnectState.collectAsStateWithLifecycle()
 
   var showAccountDialog by remember { mutableStateOf(false) }
+  var showDevicesSheet by remember { mutableStateOf(false) }
   var photoRefreshKey by remember { mutableStateOf(0) }
 
   LaunchedEffect(playerState.currentTrack) {
@@ -349,12 +353,15 @@ private fun SonoraMainShell(
                 MiniPlayerBar(
                   playerState = playerState,
                   isLiked = currentTrackLiked,
+                  activeDeviceLabel = deviceConnectState.activeLabel,
+                  isControllingRemote = deviceConnectState.isControllingRemote,
                   onExpandClick = { viewModel.setPlayerExpanded(true) },
                   onPlayPauseClick = { viewModel.togglePlayPause() },
                   onNextClick = { viewModel.skipNext() },
                   onLikeClick = {
                     playerState.currentTrack?.let { viewModel.toggleLike(it) }
                   },
+                  onDevicesClick = { showDevicesSheet = true },
                   modifier = Modifier.padding(bottom = 8.dp),
                 )
               }
@@ -571,6 +578,8 @@ private fun SonoraMainShell(
       NowPlayingScreen(
         playerState = playerState,
         isLiked = currentTrackLiked,
+        activeDeviceLabel = deviceConnectState.activeLabel,
+        isControllingRemote = deviceConnectState.isControllingRemote,
         onCollapse = { viewModel.setPlayerExpanded(false) },
         onTogglePlayPause = { viewModel.togglePlayPause() },
         onSeekTo = { viewModel.seekTo(it) },
@@ -583,6 +592,7 @@ private fun SonoraMainShell(
         onVideoCompleted = { viewModel.onVideoCompleted() },
         onLikeClick = { playerState.currentTrack?.let { viewModel.toggleLike(it) } },
         onAddToPlaylistClick = { playerState.currentTrack?.let { viewModel.openPlaylistPicker(it) } },
+        onDevicesClick = { showDevicesSheet = true },
         onArtistClick = { track ->
           viewModel.setPlayerExpanded(false)
           viewModel.openArtist(track.artist, track.safeArtistId, track.genre, track.artworkUrl)
@@ -612,7 +622,9 @@ private fun SonoraMainShell(
         email = email,
         photoUrl = photoUrl,
         refreshKey = photoRefreshKey,
+        activeDeviceLabel = deviceConnectState.activeLabel,
         onDismiss = { showAccountDialog = false },
+        onDevicesClick = { showDevicesSheet = true },
         onRefreshPhoto = {
           refreshGoogleProfile(
             context = context,
@@ -638,6 +650,30 @@ private fun SonoraMainShell(
         onSignOutClick = {
           viewModel.prepareSignOut()
           signOutUser(credentialManager, scope, context = context)
+        },
+      )
+    }
+
+    if (showDevicesSheet) {
+      DevicesBottomSheet(
+        state = deviceConnectState,
+        isGuest = isGuest,
+        onDismiss = { showDevicesSheet = false },
+        onRefreshOutputs = { viewModel.refreshAudioDevices() },
+        onOpenSystemOutputSwitcher = { viewModel.openSystemOutputSwitcher(context) },
+        onVolumeChange = { viewModel.setDeviceVolume(it) },
+        onTransferToDevice = { device -> viewModel.transferPlaybackTo(device) },
+        onRenameLocalDevice = { name -> viewModel.renameLocalDevice(name) },
+        onRemoveDevice = { device -> viewModel.removePairedDevice(device) },
+        onSignInClick = {
+          onGoogleSignInClicked(
+            context = context,
+            credentialManager = credentialManager,
+            onAuthSuccess = { photoRefreshKey += 1 },
+            onAuthError = { onExitGuestToSignIn() },
+            scope = scope,
+            onAuthCancelled = {},
+          )
         },
       )
     }

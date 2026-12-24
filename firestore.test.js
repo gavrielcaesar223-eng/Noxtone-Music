@@ -377,4 +377,120 @@ test("Cross-user isolation blocks reading or mutating another user's library", a
       .doc("123")
       .delete()
   );
+  await assertFails(
+    aliceDb
+      .collection("users")
+      .doc(BOB_UID)
+      .collection("devices")
+      .orderBy("lastSeenAt", "desc")
+      .limit(20)
+      .get()
+  );
+  await assertFails(
+    aliceDb
+      .collection("users")
+      .doc(BOB_UID)
+      .collection("playback_session")
+      .doc("active")
+      .get()
+  );
 });
+
+test("Owner can register paired devices and sync playback session commands securely", async () => {
+  const aliceDb = testEnv.authenticatedContext(ALICE_UID).firestore();
+  const unauthDb = testEnv.unauthenticatedContext().firestore();
+  const now = new Date(Date.now() - 1500);
+  const base = aliceDb.collection("users").doc(ALICE_UID);
+
+  // Register valid device
+  await assertSucceeds(
+    base.collection("devices").doc("dev_pixel_8").set({
+      deviceId: "dev_pixel_8",
+      deviceName: "Pixel 8",
+      deviceType: "phone",
+      online: true,
+      isActivePlayer: true,
+      volumePercent: 72,
+      lastSeenAt: now,
+    })
+  );
+
+  // Bounded list succeeds; unbounded fails
+  await assertSucceeds(
+    base.collection("devices").orderBy("lastSeenAt", "desc").limit(20).get()
+  );
+  await assertFails(base.collection("devices").get());
+
+  // Reject invalid deviceType or out-of-range volume
+  await assertFails(
+    base.collection("devices").doc("dev_bad_type").set({
+      deviceId: "dev_bad_type",
+      deviceName: "Watch",
+      deviceType: "toaster",
+      online: true,
+      isActivePlayer: false,
+      volumePercent: 50,
+      lastSeenAt: now,
+    })
+  );
+  await assertFails(
+    base.collection("devices").doc("dev_pixel_8").update({
+      volumePercent: 140,
+      lastSeenAt: new Date(Date.now() - 500),
+    })
+  );
+
+  // Unauthenticated access denied
+  await assertFails(
+    unauthDb.collection("users").doc(ALICE_UID).collection("playback_session").doc("active").get()
+  );
+
+  // Valid playback_session/active write & read succeed
+  const validSession = {
+    activeDeviceId: "dev_pixel_8",
+    activeDeviceName: "Pixel 8",
+    trackId: "12345",
+    title: "Midnight City",
+    artist: "M83",
+    album: "Hurry Up, We're Dreaming",
+    artworkUrl: "https://is1-ssl.mzstatic.com/image/thumb/cover600x600.jpg",
+    previewUrl: "https://audio-ssl.itunes.apple.com/sample.m4a",
+    mediaType: "song",
+    genre: "Electronic",
+    durationMs: 30000,
+    positionMs: 12000,
+    isPlaying: true,
+    shuffleEnabled: false,
+    repeatMode: "OFF",
+    commandType: "transfer",
+    commandTargetDeviceId: "dev_tablet_1",
+    commandSeq: 1,
+    commandSeekMs: 12000,
+    commandVolumePercent: 72,
+    updatedAt: now,
+  };
+  await assertSucceeds(base.collection("playback_session").doc("active").set(validSession));
+  await assertSucceeds(base.collection("playback_session").doc("active").get());
+
+  // Reject listing playback_session or writing non-'active' doc ID
+  await assertFails(base.collection("playback_session").limit(10).get());
+  await assertFails(base.collection("playback_session").doc("other").set(validSession));
+
+  // Reject non-HTTPS previewUrl in playback session
+  await assertFails(
+    base.collection("playback_session").doc("active").update({
+      previewUrl: "http://insecure.example.com/audio.m4a",
+      updatedAt: new Date(Date.now() - 400),
+    })
+  );
+
+  // Valid device rename and delete succeed
+  await assertSucceeds(
+    base.collection("devices").doc("dev_pixel_8").update({
+      deviceName: "Living Room Phone",
+      lastSeenAt: new Date(Date.now() - 300),
+    })
+  );
+  await assertSucceeds(base.collection("devices").doc("dev_pixel_8").delete());
+});
+

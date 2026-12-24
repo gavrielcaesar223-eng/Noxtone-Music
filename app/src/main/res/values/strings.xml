@@ -1,3 +1,5 @@
 <resources>
     <string name="app_name">Noxtone</string>
+    <string name="foss_label">FOSS</string>
+    <string name="foss_license_label">FOSS · GPL-3.0</string>
 </resources>

@@ -1,19 +1,24 @@
 package com.example.ui
 
+import android.content.Context
 import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.example.data.firestore.DeviceConnectRepository
 import com.example.data.firestore.LibraryRepository
 import com.example.data.firestore.PagedResult
 import com.example.data.model.AppTab
 import com.example.data.model.BrowseCategory
+import com.example.data.model.DeviceConnectUiState
 import com.example.data.model.MoodShelfItem
+import com.example.data.model.PairedDeviceDoc
 import com.example.data.model.PlayerState
 import com.example.data.model.PlaylistDoc
 import com.example.data.model.SubscriptionDoc
 import com.example.data.model.Track
 import com.example.data.model.UiState
 import com.example.data.model.sanitizeFirestoreId
+import com.example.data.player.AudioOutputMonitor
 import com.example.data.player.SharedPlaybackEngine
 import com.example.data.remote.CatalogRepository
 import com.example.data.remote.HomeFeedData
@@ -105,11 +110,23 @@ private class CursorTracker<T> {
 class SonoraViewModel(
   private val catalogRepository: CatalogRepository,
   private val libraryRepository: LibraryRepository?,
+  private val audioOutputMonitor: AudioOutputMonitor,
+  private val deviceConnectRepository: DeviceConnectRepository?,
   val currentUserId: String,
   val isGuest: Boolean,
 ) : ViewModel() {
 
   val playerState: StateFlow<PlayerState> = SharedPlaybackEngine.state
+
+  private val deviceCoordinator = DeviceConnectCoordinator(
+    audioMonitor = audioOutputMonitor,
+    repository = deviceConnectRepository,
+    currentUserId = currentUserId,
+    isGuest = isGuest,
+    scope = viewModelScope,
+    onMessage = ::emitMessage,
+  )
+  val deviceConnectState: StateFlow<DeviceConnectUiState> = deviceCoordinator.state
 
   private val _currentTab = MutableStateFlow(AppTab.HOME)
   val currentTab: StateFlow<AppTab> = _currentTab.asStateFlow()
@@ -289,6 +306,7 @@ class SonoraViewModel(
   init {
     refreshHomeFeed()
     loadVideos("All")
+    deviceCoordinator.start()
   }
 
   private fun <T> loadMore(
@@ -489,10 +507,37 @@ class SonoraViewModel(
     SharedPlaybackEngine.playTrack(track, queue, preferVideo = preferVideo, expand = expand)
   }
 
-  fun togglePlayPause() = SharedPlaybackEngine.togglePlayPause()
-  fun seekTo(ms: Long) = SharedPlaybackEngine.seekTo(ms)
-  fun skipNext() = SharedPlaybackEngine.skipNext()
-  fun skipPrevious() = SharedPlaybackEngine.skipPrevious()
+  fun togglePlayPause() {
+    if (!deviceCoordinator.sendControlIfRemote("toggle")) {
+      SharedPlaybackEngine.togglePlayPause()
+    }
+  }
+
+  fun seekTo(ms: Long) {
+    if (!deviceCoordinator.sendControlIfRemote("seek", seekMs = ms)) {
+      SharedPlaybackEngine.seekTo(ms)
+    }
+  }
+
+  fun skipNext() {
+    if (!deviceCoordinator.sendControlIfRemote("next")) {
+      SharedPlaybackEngine.skipNext()
+    }
+  }
+
+  fun skipPrevious() {
+    if (!deviceCoordinator.sendControlIfRemote("previous")) {
+      SharedPlaybackEngine.skipPrevious()
+    }
+  }
+
+  fun refreshAudioDevices() = deviceCoordinator.refreshOutputs()
+  fun openSystemOutputSwitcher(context: Context) = deviceCoordinator.openSystemOutputSwitcher(context)
+  fun setDeviceVolume(percent: Int) = deviceCoordinator.setVolume(percent)
+  fun transferPlaybackTo(device: PairedDeviceDoc) = deviceCoordinator.transferPlaybackTo(device)
+  fun renameLocalDevice(newName: String) = deviceCoordinator.renameLocalDevice(newName)
+  fun removePairedDevice(device: PairedDeviceDoc) = deviceCoordinator.removePairedDevice(device)
+
   fun toggleShuffle() = SharedPlaybackEngine.toggleShuffle()
   fun cycleRepeatMode() = SharedPlaybackEngine.cycleRepeatMode()
   fun setPlayerExpanded(expanded: Boolean) = SharedPlaybackEngine.setExpanded(expanded)
@@ -768,11 +813,13 @@ class SonoraViewModel(
   }
 
   fun prepareSignOut() {
+    viewModelScope.launch { deviceCoordinator.markOfflineBeforeSignOut() }
     SharedPlaybackEngine.dismissPlayer()
   }
 
   override fun onCleared() {
     super.onCleared()
+    deviceCoordinator.dispose()
     SharedPlaybackEngine.detachListener()
   }
 

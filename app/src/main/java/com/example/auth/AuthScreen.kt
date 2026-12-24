@@ -50,6 +50,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -58,6 +59,7 @@ import com.example.R
 import com.example.ui.theme.AuroraCyan
 import com.example.ui.theme.AuroraIndigo
 import com.example.ui.theme.ErrorCoral
+import com.example.ui.theme.FossYellow
 import com.example.ui.theme.ObsidianBorder
 import com.example.ui.theme.ObsidianVoid
 import com.example.ui.theme.TextPrimary
@@ -113,13 +115,25 @@ fun AuthScreen(
       horizontalAlignment = Alignment.CenterHorizontally,
       verticalArrangement = Arrangement.SpaceBetween,
     ) {
-      Text(
-        text = "noxtone",
-        style = MaterialTheme.typography.headlineLarge,
-        color = TextPrimary,
-        fontWeight = FontWeight.Bold,
+      Column(
+        horizontalAlignment = Alignment.CenterHorizontally,
         modifier = Modifier.padding(top = 12.dp),
-      )
+      ) {
+        Text(
+          text = "noxtone",
+          style = MaterialTheme.typography.headlineLarge,
+          color = TextPrimary,
+          fontWeight = FontWeight.Bold,
+        )
+        Spacer(Modifier.height(2.dp))
+        Text(
+          text = stringResource(R.string.foss_license_label),
+          style = MaterialTheme.typography.labelMedium,
+          color = FossYellow,
+          fontWeight = FontWeight.SemiBold,
+          modifier = Modifier.testTag("auth_foss_label"),
+        )
+      }
 
       Column(
         modifier = Modifier.fillMaxWidth(),

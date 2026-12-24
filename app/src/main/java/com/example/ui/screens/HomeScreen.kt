@@ -42,10 +42,12 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
+import com.example.R
 import com.example.data.model.MoodShelfItem
 import com.example.data.model.PlayerState
 import com.example.data.model.Track
@@ -60,6 +62,7 @@ import com.example.ui.components.TrackRowItem
 import com.example.ui.components.UserAvatar
 import com.example.ui.components.VideoCardItem
 import com.example.ui.theme.AuroraCyan
+import com.example.ui.theme.FossYellow
 import com.example.ui.theme.ObsidianBorder
 import com.example.ui.theme.ObsidianCard
 import com.example.ui.theme.ObsidianCardElevated
@@ -122,14 +125,22 @@ fun HomeScreen(
           horizontalArrangement = Arrangement.SpaceBetween,
           verticalAlignment = Alignment.CenterVertically,
         ) {
-          Text(
-            text = if (firstName != null) "$greeting, $firstName" else greeting,
-            style = MaterialTheme.typography.headlineMedium,
-            color = TextPrimary,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.weight(1f),
-          )
+          Column(modifier = Modifier.weight(1f)) {
+            Text(
+              text = if (firstName != null) "$greeting, $firstName" else greeting,
+              style = MaterialTheme.typography.headlineMedium,
+              color = TextPrimary,
+              maxLines = 1,
+              overflow = TextOverflow.Ellipsis,
+            )
+            Text(
+              text = stringResource(R.string.foss_label),
+              style = MaterialTheme.typography.labelSmall,
+              color = FossYellow,
+              fontWeight = FontWeight.SemiBold,
+              modifier = Modifier.testTag("home_foss_label"),
+            )
+          }
           IconButton(
             onClick = onAccountClick,
             modifier = Modifier.testTag("home_account_button"),

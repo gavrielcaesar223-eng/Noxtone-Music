@@ -105,6 +105,41 @@ service cloud.firestore {
              isValidTimestamp(data.followedAt);
     }
 
+    function isValidDevice(data, deviceId) {
+      return data.deviceId is string && data.deviceId == deviceId &&
+             data.deviceName is string && data.deviceName.size() >= 1 && data.deviceName.size() <= 60 &&
+             data.deviceType is string && data.deviceType in ['phone', 'tablet', 'desktop', 'speaker', 'tv'] &&
+             data.online is bool &&
+             data.isActivePlayer is bool &&
+             data.volumePercent is int && data.volumePercent >= 0 && data.volumePercent <= 100 &&
+             isValidTimestamp(data.lastSeenAt);
+    }
+
+    function isValidPlaybackSession(data) {
+      return data.activeDeviceId is string && isValidId(data.activeDeviceId) &&
+             data.activeDeviceName is string && data.activeDeviceName.size() >= 1 && data.activeDeviceName.size() <= 60 &&
+             isOptionalBoundedString(data, 'trackId', 64) &&
+             isOptionalBoundedString(data, 'title', 160) &&
+             isOptionalBoundedString(data, 'artist', 160) &&
+             isOptionalBoundedString(data, 'album', 160) &&
+             isOptionalHttpsUrl(data, 'artworkUrl', 500) &&
+             isOptionalHttpsUrl(data, 'previewUrl', 500) &&
+             (!('mediaType' in data) || (data.mediaType is string && data.mediaType in ['song', 'musicVideo'])) &&
+             isOptionalBoundedString(data, 'genre', 80) &&
+             (!('durationMs' in data) || (data.durationMs is int && data.durationMs >= 0 && data.durationMs <= 3600000)) &&
+             data.positionMs is int && data.positionMs >= 0 && data.positionMs <= 3600000 &&
+             data.isPlaying is bool &&
+             data.shuffleEnabled is bool &&
+             data.repeatMode is string && data.repeatMode in ['OFF', 'ALL', 'ONE'] &&
+             data.commandType is string &&
+             data.commandType in ['none', 'play', 'pause', 'toggle', 'next', 'previous', 'seek', 'transfer', 'volume'] &&
+             data.commandTargetDeviceId is string && data.commandTargetDeviceId.size() <= 128 &&
+             data.commandSeq is int && data.commandSeq >= 0 && data.commandSeq <= 1000000000 &&
+             data.commandSeekMs is int && data.commandSeekMs >= 0 && data.commandSeekMs <= 3600000 &&
+             data.commandVolumePercent is int && data.commandVolumePercent >= 0 && data.commandVolumePercent <= 100 &&
+             isValidTimestamp(data.updatedAt);
+    }
+
     match /users/{userId} {
       match /playlists/{playlistId} {
         allow get: if isOwner(userId) && isValidId(playlistId);
@@ -204,6 +239,43 @@ service cloud.firestore {
                          incoming().diff(existing()).affectedKeys().hasOnly(['artistName', 'genre', 'artworkUrl', 'followedAt']);
 
         allow delete: if isOwner(userId) && isValidId(artistId);
+      }
+
+      match /devices/{deviceId} {
+        allow get: if isOwner(userId) && isValidId(deviceId);
+        allow list: if isOwner(userId) && hasBoundedListLimit();
+
+        allow create: if isOwner(userId) &&
+                         isValidId(deviceId) &&
+                         incoming().keys().hasAll(['deviceId', 'deviceName', 'deviceType', 'online', 'isActivePlayer', 'volumePercent', 'lastSeenAt']) &&
+                         incoming().keys().hasOnly(['deviceId', 'deviceName', 'deviceType', 'online', 'isActivePlayer', 'volumePercent', 'lastSeenAt']) &&
+                         isValidDevice(incoming(), deviceId);
+
+        allow update: if isOwner(userId) &&
+                         isValidId(deviceId) &&
+                         incoming().keys().hasOnly(['deviceId', 'deviceName', 'deviceType', 'online', 'isActivePlayer', 'volumePercent', 'lastSeenAt']) &&
+                         isValidDevice(incoming(), deviceId) &&
+                         incoming().deviceId == existing().deviceId;
+
+        allow delete: if isOwner(userId) && isValidId(deviceId);
+      }
+
+      match /playback_session/{sessionId} {
+        allow get: if isOwner(userId) && sessionId == 'active';
+        allow list: if false;
+
+        allow create: if isOwner(userId) &&
+                         sessionId == 'active' &&
+                         incoming().keys().hasAll(['activeDeviceId', 'activeDeviceName', 'positionMs', 'isPlaying', 'shuffleEnabled', 'repeatMode', 'commandType', 'commandTargetDeviceId', 'commandSeq', 'commandSeekMs', 'commandVolumePercent', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['activeDeviceId', 'activeDeviceName', 'trackId', 'title', 'artist', 'album', 'artworkUrl', 'previewUrl', 'mediaType', 'genre', 'durationMs', 'positionMs', 'isPlaying', 'shuffleEnabled', 'repeatMode', 'commandType', 'commandTargetDeviceId', 'commandSeq', 'commandSeekMs', 'commandVolumePercent', 'updatedAt']) &&
+                         isValidPlaybackSession(incoming());
+
+        allow update: if isOwner(userId) &&
+                         sessionId == 'active' &&
+                         incoming().keys().hasOnly(['activeDeviceId', 'activeDeviceName', 'trackId', 'title', 'artist', 'album', 'artworkUrl', 'previewUrl', 'mediaType', 'genre', 'durationMs', 'positionMs', 'isPlaying', 'shuffleEnabled', 'repeatMode', 'commandType', 'commandTargetDeviceId', 'commandSeq', 'commandSeekMs', 'commandVolumePercent', 'updatedAt']) &&
+                         isValidPlaybackSession(incoming());
+
+        allow delete: if isOwner(userId) && sessionId == 'active';
       }
     }
   }

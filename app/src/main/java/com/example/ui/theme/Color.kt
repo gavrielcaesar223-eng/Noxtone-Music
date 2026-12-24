@@ -24,6 +24,7 @@ val AuroraRose = Color(0xFFFF6B8B)
 val AuroraAmber = Color(0xFFFFB86C)
 val AuroraMint = Color(0xFF34D399)
 val AuroraSky = Color(0xFF38BDF8)
+val FossYellow = Color(0xFFFACC15)
 
 val ErrorCoral = Color(0xFFFF5C75)
 

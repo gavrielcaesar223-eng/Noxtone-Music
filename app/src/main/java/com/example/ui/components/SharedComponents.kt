@@ -32,6 +32,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.FavoriteBorder
 import androidx.compose.material.icons.outlined.PlaylistAdd
 import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.Devices
 import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.MusicNote
 import androidx.compose.material.icons.rounded.Pause
@@ -447,10 +448,13 @@ fun PlaylistCoverArt(
 fun MiniPlayerBar(
   playerState: PlayerState,
   isLiked: Boolean,
+  activeDeviceLabel: String = "",
+  isControllingRemote: Boolean = false,
   onExpandClick: () -> Unit,
   onPlayPauseClick: () -> Unit,
   onNextClick: () -> Unit,
   onLikeClick: () -> Unit,
+  onDevicesClick: () -> Unit = {},
   modifier: Modifier = Modifier,
 ) {
   val track = playerState.currentTrack ?: return
@@ -513,11 +517,26 @@ fun MiniPlayerBar(
             overflow = TextOverflow.Ellipsis,
           )
           Text(
-            text = if (playerState.isBuffering) "Buffering stream..." else track.artist,
+            text = when {
+              isControllingRemote && activeDeviceLabel.isNotBlank() -> "Playing on $activeDeviceLabel"
+              playerState.isBuffering -> "Buffering stream..."
+              else -> track.artist
+            },
             style = MaterialTheme.typography.bodySmall,
-            color = if (playerState.isBuffering) AuroraCyan else TextSecondary,
+            color = if (isControllingRemote || playerState.isBuffering) AuroraCyan else TextSecondary,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
+          )
+        }
+        IconButton(
+          onClick = onDevicesClick,
+          modifier = Modifier.testTag("mini_player_devices"),
+        ) {
+          Icon(
+            imageVector = Icons.Rounded.Devices,
+            contentDescription = "Devices and audio output",
+            tint = if (isControllingRemote) AuroraCyan else TextSecondary,
+            modifier = Modifier.size(20.dp),
           )
         }
         IconButton(
