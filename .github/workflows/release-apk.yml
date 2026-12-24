@@ -108,6 +108,14 @@ jobs:
               -dname "CN=Android Debug,O=Android,C=US"
           fi
 
+      - name: Check project config
+        shell: bash
+        run: |
+          if [ ! -f app/google-services.json ]; then
+            echo "::error::app/google-services.json is missing. Add it to the repo or set the GOOGLE_SERVICES_JSON GitHub secret."
+            exit 1
+          fi
+
       - name: Build Release APK
         if: steps.signing.outputs.mode == 'release'
         shell: bash
@@ -116,25 +124,25 @@ jobs:
           STORE_PASSWORD: ${{ secrets.STORE_PASSWORD }}
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
         run: |
+          GRADLE_CMD="gradle"
           if [ -f gradlew ] && [ -f gradle/wrapper/gradle-wrapper.jar ]; then
             sed -i 's/\r$//' gradlew
             chmod +x gradlew
-            ./gradlew :app:assembleRelease --no-daemon --stacktrace
-          else
-            gradle :app:assembleRelease --no-daemon --stacktrace
+            GRADLE_CMD="./gradlew"
           fi
+          "$GRADLE_CMD" :app:assembleRelease --no-daemon --no-configuration-cache --stacktrace -Dorg.gradle.jvmargs=-Xmx3g
 
       - name: Build Debug APK
         if: steps.signing.outputs.mode == 'debug'
         shell: bash
         run: |
+          GRADLE_CMD="gradle"
           if [ -f gradlew ] && [ -f gradle/wrapper/gradle-wrapper.jar ]; then
             sed -i 's/\r$//' gradlew
             chmod +x gradlew
-            ./gradlew :app:assembleDebug --no-daemon --stacktrace
-          else
-            gradle :app:assembleDebug --no-daemon --stacktrace
+            GRADLE_CMD="./gradlew"
           fi
+          "$GRADLE_CMD" :app:assembleDebug --no-daemon --no-configuration-cache --stacktrace -Dorg.gradle.jvmargs=-Xmx3g
 
       - name: Collect APK and checksum
         id: artifact
